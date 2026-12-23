@@ -48,6 +48,7 @@ REQUIRED_CONTRACTS = frozenset(
         "host-environment-references",
         "default-timezone-disclosure",
         "paused-cutover",
+        "managed-airflow-handoff",
         "run-now-parameters",
         "ready-to-deploy-summary",
         "target-platform-migration",
@@ -578,3 +579,24 @@ def test_run_now_example_preserves_explicit_job_parameters():
         key: value.replace("{{ params.", "{{job.parameters.").replace(" }}", "}}")
         for key, value in arguments["job_parameters"].items()
     }
+
+
+def test_managed_airflow_handoff_covers_source_formats_and_recovery():
+    guide = _text("references/schedule-trigger-mapping.md").split("### Managed Airflow checklist", 1)[1]
+    for name in ("Amazon MWAA", "MWAA Serverless", "Cloud Composer", "Workflow Orchestration Manager",
+                 "Fabric Apache Airflow jobs", "Astronomer Astro"):
+        assert name in guide
+    assert "workflow YAML" in guide
+    assert "first unpublished batch" in guide
+    assert "skipping later committed dates" in guide
+
+
+def test_release_targets_have_stable_state_paths():
+    paths = [ROOT / "assets/templates/databricks.yml.tmpl", *sorted((ROOT / "examples").glob("*/*_bundle/databricks.yml"))]
+    for path in paths:
+        bundle = yaml.safe_load(path.read_text())
+        assert "default" not in bundle["variables"]["deployment_root"]
+        assert "deployment_root" in bundle["targets"]["dev"]["variables"]
+        assert bundle["targets"]["prod"]["workspace"]["root_path"] == (
+            "${var.deployment_root}/${bundle.name}/${bundle.target}"
+        )

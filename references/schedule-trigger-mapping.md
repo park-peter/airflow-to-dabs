@@ -78,7 +78,25 @@ schedule:
   pause_status: PAUSED                     # unpause at cutover
 ```
 
-Generated jobs always start `PAUSED`. During the migration the Airflow DAG is still scheduled, so an unpaused job runs alongside it and repeats its writes. `MIGRATION_NOTES.md` carries the cutover step: pause or remove the Airflow DAG, then set `pause_status: UNPAUSED` (or unpause in the Jobs UI). The same applies to `trigger` and `continuous` blocks.
+Generated automatic triggers start `PAUSED`. Check the resolved target and the deployed job. An explicit [resource setting overrides a pause preset](https://docs.databricks.com/aws/en/dev-tools/bundles/deployment-modes#presets). Pausing automatic triggers still permits manual and API calls. Keep on-demand jobs free of automatic triggers.
+
+### Managed Airflow checklist
+
+Compare a scoped list of live DAG IDs against the actual deployed revision and the conversion inventory. Investigate missing, extra or duplicate IDs, import failures, generated DAGs and unresolved dynamic names. Keep connection IDs and backend names only. Check source identity, outbound connectivity to the workspace, target run permissions, and access to every data store under the new run identity. Map credentials individually to supported Unity Catalog connections, storage credentials, or secrets as appropriate.
+
+| Source | Collect and verify |
+| --- | --- |
+| [Amazon MWAA](https://docs.aws.amazon.com/mwaa/latest/userguide/working-dags.html) | S3 DAG prefix, requirements and plugin versions, startup script, execution role and network. [MWAA Serverless](https://docs.aws.amazon.com/mwaa/latest/mwaa-serverless-userguide/what-is-mwaa-serverless.html) workflow YAML needs a separate translation or original Python DAGs. |
+| [Cloud Composer / Managed Service for Apache Airflow](https://docs.cloud.google.com/composer/docs/composer-3/manage-dags) | Confirm bucket sync, image version, PyPI packages, service account, network and any BigQuery or Dataproc dependencies. |
+| [ADF Workflow Orchestration Manager](https://learn.microsoft.com/en-us/previous-versions/azure/data-factory/concepts-workflow-orchestration-manager) and [Fabric Apache Airflow jobs](https://learn.microsoft.com/en-us/fabric/data-factory/apache-airflow-jobs-concepts) | Identify the host, imported or Git-backed DAGs, packages, runtime, secret backend and available network path. Distinguish Airflow Python from ADF pipeline JSON. |
+| [Astronomer Astro](https://www.astronomer.io/docs/astro/deploy-project-image) | Match the running image and DAG-only deploy to their revisions. Capture Runtime, Dockerfile, OS packages, Python requirements and plugins. |
+
+### Transfer and roll back scheduling
+
+1. Record the current owner, external callers, interval semantics, timezone, catchup, retries, notification routes and publication boundary. Test the installed provider against an isolated job with an explicit batch ID and a deliberate failure.
+2. Keep the target paused. Freeze source submissions, including API clients, and drain active, queued, deferred and retrying tasks plus downstream jobs. Reconcile expected batches against durable publication records. A later success can hide an earlier missing batch.
+3. Enable only the chosen parent trigger through its deployment configuration. Read back all schedules and verify the first committed result. Check missed events, overlaps and side effects explicitly.
+4. For rollback, pause the new trigger first. Drain again and check the publication records. Resolve partial writes before retrying. Restore the previous owner from the first unpublished batch, skipping later committed dates. Check catchup before resuming the source. Retire a shared environment only after every remaining workflow has an owner and the rollback window closes.
 
 ### Timezone Mapping
 

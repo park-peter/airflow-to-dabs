@@ -80,13 +80,21 @@ bundle:
 include:
   - resources/*.yml
 
+variables:
+  deployment_root:
+    description: Stable workspace directory owned by the release identity
+
 targets:
   dev:
     mode: development
+    variables:
+      deployment_root: /Workspace/Users/${workspace.current_user.userName}/.bundle
   prod:
     mode: production
+    workspace:
+      root_path: ${var.deployment_root}/${bundle.name}/${bundle.target}
     run_as:
-      service_principal_name: ${var.service_principal}
+      service_principal_name: <SERVICE_PRINCIPAL>
 ```
 
 **`resources/daily_etl_pipeline_job.yml`:**

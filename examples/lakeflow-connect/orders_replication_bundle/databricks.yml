@@ -7,6 +7,8 @@ include:
   - resources/*.yml
 
 variables:
+  deployment_root:
+    description: Stable workspace directory owned by the release identity
   catalog:
     description: Destination Unity Catalog catalog for replicated + transformed tables.
     default: main
@@ -26,8 +28,12 @@ variables:
 targets:
   dev:
     mode: development
+    variables:
+      deployment_root: /Workspace/Users/${workspace.current_user.userName}/.bundle
     default: true
   prod:
     mode: production
+    workspace:
+      root_path: ${var.deployment_root}/${bundle.name}/${bundle.target}
     run_as:
       service_principal_name: "<SERVICE_PRINCIPAL_NAME>"

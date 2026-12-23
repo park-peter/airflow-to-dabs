@@ -10,9 +10,10 @@ bundle:
 include:
   - resources/*.yml
 
-# Declare each variable only when a generated task uses it, with no default, so
-# `databricks bundle validate` reports the value the user must supply.
+# Production needs a stable deployment directory. Include compute variables only for tasks that use them.
 variables:
+  deployment_root:
+    description: Stable workspace directory owned by the release identity
   # Only when a task runs on classic job compute.
   spark_version:
     description: Databricks Runtime for classic job compute
@@ -25,11 +26,14 @@ variables:
 targets:
   dev:
     mode: development
+    variables:
+      deployment_root: /Workspace/Users/${workspace.current_user.userName}/.bundle
     workspace:
       host: <DEV_WORKSPACE_URL>
   prod:
     mode: production
     workspace:
+      root_path: ${var.deployment_root}/${bundle.name}/${bundle.target}
       host: <PROD_WORKSPACE_URL>
     run_as:
       service_principal_name: <SERVICE_PRINCIPAL>

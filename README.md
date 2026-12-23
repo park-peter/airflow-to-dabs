@@ -204,6 +204,7 @@ The generated bundle uses placeholders for environment-specific values. Replace 
 | `<DEV_WORKSPACE_URL>` | `databricks.yml` → `targets.dev.workspace.host` | `https://my-dev.cloud.databricks.com` |
 | `<PROD_WORKSPACE_URL>` | `databricks.yml` → `targets.prod.workspace.host` | `https://my-prod.cloud.databricks.com` |
 | `<SERVICE_PRINCIPAL>` | `databricks.yml` → `targets.prod.run_as` | `my-deploy-sp` |
+| `deployment_root` (production) | Pass `--var "deployment_root=$RELEASE_ROOT"` for validation and deployment. Preserve the existing state directory on upgrades. | A stable workspace directory controlled by the release identity. The bundle appends its name and target. |
 | `spark_version` (classic compute only) | Required bundle variable, no default: `--var spark_version=<value>` or a target's `variables` | A supported runtime from `databricks clusters spark-versions` |
 | `node_type_id` (classic compute only) | Required bundle variable, no default | A workspace-supported node type from `databricks clusters list-node-types`; Dataproc machine types are not copied or guessed |
 | `warehouse_id` (SQL tasks only) | Required bundle variable, no default | `abc123def456` |

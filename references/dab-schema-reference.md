@@ -14,6 +14,8 @@ include:
   - resources/*.yml
 
 variables:
+  deployment_root:
+    description: Stable workspace directory owned by the release identity
   # Declare each only when a generated task uses it, with no default. `bundle validate`
   # then reports the value the user must supply.
   spark_version:                           # only with classic job compute
@@ -26,14 +28,17 @@ variables:
 targets:
   dev:
     mode: development
+    variables:
+      deployment_root: /Workspace/Users/${workspace.current_user.userName}/.bundle
     workspace:
       host: <DEV_WORKSPACE_URL>              # literal; auth fields do not interpolate variables
   prod:
     mode: production
     workspace:
+      root_path: ${var.deployment_root}/${bundle.name}/${bundle.target}
       host: <PROD_WORKSPACE_URL>
     run_as:
-      service_principal_name: ${var.service_principal}
+      service_principal_name: <SERVICE_PRINCIPAL>
 ```
 
 ---
