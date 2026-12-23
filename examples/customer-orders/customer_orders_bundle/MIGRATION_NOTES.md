@@ -38,8 +38,8 @@ Set these values before deployment:
 | `execution_timeout=timedelta(hours=2)` with `retries=2` | Task `timeout_seconds: 7200` with `retry_on_timeout: true`; Airflow retries a timed-out task, and Databricks retries a timeout only with this flag. |
 | `depends_on_past=False` | No equivalent emitted because the Airflow DAG explicitly disables this behavior. |
 | `email_on_retry=False` | No equivalent emitted. Job failure notification is preserved. |
-| `trigger_rule="none_failed_min_one_success"` | `run_if: NONE_FAILED` on `publish_gold` — an approximation. Lakeflow has no combined predicate, so the "at least one succeeded" clause is dropped: `publish_gold` **also runs if every upstream skipped**. Confirm that over-run is acceptable, or gate with a `condition_task`. |
-| `EmptyOperator(skip_full_validation)` | Removed and rewired through the `choose_validation` condition false outcome. |
+| `trigger_rule="none_failed_min_one_success"` | `run_if: NONE_FAILED` on `publish_gold` — both arms converge here. A failure blocks publication. If both arms are excluded, the join is [also excluded](https://docs.databricks.com/aws/en/jobs/run-if). |
+| `EmptyOperator(skip_full_validation)` | The false arm validates the explicit string `false`. Unexpected values fail before publishing. |
 
 ## Databricks Prerequisites
 

@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 SOURCE = (
     Path(__file__).resolve().parents[1]
@@ -77,3 +78,56 @@ def test_late_order_replays_only_its_business_date(tmp_path, monkeypatch):
         assert len(predicates) == 3
     finally:
         spark.stop()
+
+
+@pytest.mark.parametrize(
+    ("flag", "validation_failed", "expected_publish"),
+    [
+        ("true", False, True),
+        ("false", False, True),
+        ("true", True, False),
+        (None, False, False),
+        ("False", False, False),
+        ("", False, False),
+    ],
+)
+def test_validation_join(flag, validation_failed, expected_publish):
+    """Checks the two branch edges and models NONE_FAILED with all-excluded propagation."""
+    resource = SOURCE.parent / "resources/customer_orders_job.yml"
+    job = yaml.safe_load(resource.read_text())["resources"]["jobs"]["customer_orders_lakeflow_job"]
+    tasks = {task["task_key"]: task for task in job["tasks"]}
+    choice = tasks["choose_validation"]
+    assert choice["depends_on"] == [{"task_key": "dq_order_totals"}]
+    assert choice["condition_task"] == {
+        "left": "{{job.parameters.run_full_validation}}",
+        "op": "EQUAL_TO",
+        "right": "true",
+    }
+    outcome = None if flag is None else str(flag == "true").lower()
+    states = {}
+    for arm, selected in (("full_validation", "true"), ("skip_full_validation", "false")):
+        assert tasks[arm]["depends_on"] == [{"task_key": "choose_validation", "outcome": selected}]
+        if selected != outcome:
+            states[arm] = "excluded"
+        elif arm == "full_validation":
+            states[arm] = "failed" if validation_failed else "success"
+        else:
+            notebook = tasks[arm]["notebook_task"]
+            assert notebook["base_parameters"]["run_full_validation"] == choice["condition_task"]["left"]
+            widgets = SimpleNamespace(text=lambda *args: None, get={"run_full_validation": flag}.__getitem__)
+            try:
+                runpy.run_path(
+                    str(resource.parent / notebook["notebook_path"]),
+                    init_globals={"dbutils": SimpleNamespace(widgets=widgets)},
+                )
+            except ValueError as error:
+                assert "must be exactly true or false" in str(error)
+                states[arm] = "failed"
+            else:
+                states[arm] = "success"
+
+    join = tasks["publish_gold"]
+    assert join["run_if"] == "NONE_FAILED"
+    assert join["depends_on"] == [{"task_key": arm} for arm in states]
+    publish = "failed" not in states.values() and "success" in states.values()
+    assert publish is expected_publish

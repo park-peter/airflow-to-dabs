@@ -103,7 +103,7 @@ The schedule's timezone is the timezone of the DAG's `start_date`, read from the
 
 ## Sensor to Trigger Mapping
 
-Airflow sensors that block execution until a condition is met map to DABs job-level triggers or are absorbed into task dependencies.
+Preserve the run boundary first. A scheduled DAG polls after it starts. Retain the wait and the deadline even if a file arrives late. Multiple independent triggers cannot express that sequence. Only consider an event redesign when the sensor gates all work, its output is unused and the owner accepts the different handling of existing data, timeouts and retries.
 
 ### File-Based Sensors -> `trigger.file_arrival`
 
@@ -120,6 +120,7 @@ wait_for_data = S3KeySensor(
     task_id="wait_for_data",
     bucket_name="landing-zone",
     bucket_key="data/{{ ds }}/*.parquet",
+    wildcard_match=True,
     poke_interval=60,
     timeout=3600,
 )
@@ -141,7 +142,7 @@ process_landing_job:
 **Key differences:**
 
 - Airflow sensors are task-level (block one task). DABs triggers are job-level (start the whole job).
-- Move the sensor to the job trigger. Downstream tasks that depended on the sensor now just run as the first task(s) in the job.
+- This example changes behavior. A [file arrival](https://docs.databricks.com/aws/en/jobs/file-arrival-triggers) watches a directory recursively. It cannot match a wildcard, an exact key or a logical date. Select dates from a closed-batch manifest and recheck the partition predicate before writing.
 - Always set `queue.enabled: true` on a file-arrival job so an arrival detected while the job is at its concurrency limit waits instead of producing a skipped run.
 - A file-arrival trigger is recursive: it watches new files in every subdirectory below `url`. Configure Auto Loader or any custom discovery code to scan the same root recursively, and preserve the original sensor's filename/glob filtering in the ingestion task. If the ingestion code lists only the top-level directory while the trigger watches descendants, nested arrivals can start runs that never process those files.
 - Only new arrivals trigger a run. Files already present when the trigger is created do not bootstrap the job. Add a deployment action to `MIGRATION_NOTES.md`: run the job once manually to process existing files, normally with Auto Loader `cloudFiles.includeExistingFiles=true` and a durable checkpoint, then let the trigger handle later arrivals.
@@ -150,6 +151,10 @@ process_landing_job:
 ---
 
 ### Table-Based Sensors -> `trigger.table_update`
+
+The table below describes event redesigns. A [job completion](https://docs.databricks.com/aws/en/jobs/job-completion-triggers) or a table update does not identify the expected logical run. Check the upstream task state and date offset when those matter. For a data contract, verify the close record for the requested date, including during repairs.
+
+A [SQL condition](https://docs.databricks.com/aws/en/jobs/trigger-sql-conditions) in `QUERY_RETURNS_ROWS` mode passes on any row. Use `SELECT 1 FROM orders HAVING COUNT(*) > 0` for a nonempty check. A bare `SELECT COUNT(*)` returns a row even at zero. A failed condition suppresses that event. Retain an in-run sensor for repeated attempts, custom predicates and deadlines.
 
 | Airflow Sensor | Trigger Config |
 |---|---|
@@ -304,8 +309,8 @@ faithful mapping and must be flagged.
 | Airflow `trigger_rule` | `run_if` | Delta to record |
 |---|---|---|
 | `none_failed` | `NONE_FAILED` | Confirm skip semantics for the specific fan-in. |
-| `none_failed_min_one_success` | `NONE_FAILED` | Drops the "at least one succeeded" clause: the task **also runs when every upstream skipped**. `AT_LEAST_ONE_SUCCESS` is the wrong substitute — it allows the task to run while another upstream has failed. |
-| `none_failed_or_skipped` (deprecated alias) | `NONE_FAILED` | Same as `none_failed`. |
+| `none_failed_min_one_success` | `NONE_FAILED` | With [all inputs excluded](https://docs.databricks.com/aws/en/jobs/run-if), the join is excluded. Check that skips translate to exclusions. Upstream failures and successful no-ops behave differently. `AT_LEAST_ONE_SUCCESS` is the wrong substitute — it allows the task to run while another upstream has failed. |
+| `none_failed_or_skipped` (deprecated alias) | `NONE_FAILED` | Same as `none_failed_min_one_success`. |
 
 **Flag — no faithful mapping; use a `condition_task` or surface for manual review:**
 

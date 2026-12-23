@@ -31,6 +31,7 @@ customer_orders_bundle/
     transform_silver.py
     dq_order_totals.sql
     full_validation.py
+    skip_full_validation.py
     publish_gold.py
   MIGRATION_NOTES.md
 ```
@@ -45,8 +46,8 @@ customer_orders_bundle/
 | `dq_order_totals` | `SQLExecuteQueryOperator` | `sql_task` | 1 | Inline SQL extracted to `src/dq_order_totals.sql`. |
 | `choose_validation` | `BranchPythonOperator` | `condition_task` | 2 | Simple boolean branch becomes a native Lakeflow condition task. |
 | `full_validation` | `PythonOperator` | `notebook_task` | 1 | Callable extracted to `src/full_validation.py`. |
-| `skip_full_validation` | `EmptyOperator` | Removed | 2 | False branch rewired directly to `publish_gold`. |
-| `publish_gold` | `PythonOperator` | `notebook_task` | 1 | `trigger_rule="none_failed_min_one_success"` approximated as `run_if: NONE_FAILED` (also runs if all upstreams skip — see MIGRATION_NOTES). |
+| `skip_full_validation` | `EmptyOperator` | `notebook_task` | 2 | Rejects invalid bypass parameters. |
+| `publish_gold` | `PythonOperator` | `notebook_task` | 1 | `trigger_rule="none_failed_min_one_success"` approximated as `run_if: NONE_FAILED` (all inputs excluded means no publication). |
 
 ## Presentation Talking Points
 

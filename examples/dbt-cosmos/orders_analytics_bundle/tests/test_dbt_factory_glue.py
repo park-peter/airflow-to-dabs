@@ -236,3 +236,21 @@ def test_build_tasks_enforces_limit(monkeypatch):
     monkeypatch.setattr(glue, "TASK_LIMIT", 1)
     with pytest.raises(RuntimeError, match="over the 1-task limit"):
         glue._build_tasks("dev")
+
+
+@pytest.mark.skipif(
+    not (_BUNDLE_ROOT / "target/dev/manifest.json").exists(),
+    reason="Run make manifest first",
+)
+@pytest.mark.parametrize("bundle_tests", [False, True])
+def test_daily_fact_waits_for_staging_tests_and_dimension(bundle_tests):
+    tasks = glue._build_tasks("dev", bundle_tests=bundle_tests)
+    dependencies = {
+        task["task_key"]: {parent["task_key"] for parent in task.get("depends_on", [])}
+        for task in tasks
+    }
+    assert dependencies["dim_countries_model"] == {"country_codes_seed"}
+    checks = {key for key in dependencies if key.endswith("_test")}
+    assert len(checks) == (1 if bundle_tests else 2)
+    assert all(dependencies[key] == {"stg_orders_model"} for key in checks)
+    assert {"dim_countries_model"} | checks <= dependencies["fct_daily_orders_model"]

@@ -385,7 +385,7 @@ Important files:
 | `dq_order_totals` | `SQLExecuteQueryOperator` | `sql_task` | 1 |
 | `choose_validation` | `BranchPythonOperator` | `condition_task` | 2 |
 | `full_validation` | `PythonOperator` | `notebook_task` | 1 |
-| `skip_full_validation` | `EmptyOperator` | Removed and rewired | 2 |
+| `skip_full_validation` | `EmptyOperator` | Explicit bypass notebook | 2 |
 | `publish_gold` | `PythonOperator` | `notebook_task` | 1 |
 
 ### 13.4 Generated Job Shape
@@ -415,22 +415,17 @@ The branch becomes:
     right: "true"
 ```
 
-The false branch is rewired directly to `publish_gold`:
+The false arm runs `skip_full_validation`, which accepts only the literal string `false`. The join depends on both terminal tasks so neither outcome directly gates publication.
 
 ```yaml
 - task_key: publish_gold
   depends_on:
     - task_key: full_validation
-    - task_key: choose_validation
-      outcome: "false"
+    - task_key: skip_full_validation
   run_if: NONE_FAILED
 ```
 
-`trigger_rule="none_failed_min_one_success"` has no exact Lakeflow equivalent. `NONE_FAILED`
-preserves the "no upstream failed" guarantee and drops the "at least one succeeded" clause, so
-`publish_gold` also runs when every upstream skipped. `AT_LEAST_ONE_SUCCESS` keeps the opposite half
-and would allow the task to run while another upstream had failed. Full rule table:
-`references/schedule-trigger-mapping.md`.
+A successful selected arm and an excluded alternative allow publication. Failure blocks it. When [every dependency is excluded](https://docs.databricks.com/aws/en/jobs/run-if), the join is also excluded. Verify this mapping for each graph because a successful no-op and an excluded task have different meanings.
 
 ### 13.5 Validation Performed
 

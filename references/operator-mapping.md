@@ -1856,7 +1856,7 @@ with a note is the faithful mapping.
 
 ## Tier 3: Sensor to Trigger Mappings
 
-Airflow sensors that wait for external conditions map to DABs job-level triggers.
+Preserve scheduled and mid-run waits. The trigger examples below are event-driven alternatives subject to the checks in `references/schedule-trigger-mapping.md`.
 
 ---
 
@@ -2027,7 +2027,7 @@ trigger:
 
 **DABs equivalent:** job-level `trigger.file_arrival`
 
-The sensor's bucket/key path maps to a Unity Catalog external location or volume URL.
+For an approved redesign, monitor the parent directory of a Unity Catalog external location or volume and enforce the business date and filename predicate during ingestion. Keep the task for cron-then-wait or exact-key checks.
 
 **Airflow:**
 
@@ -2036,6 +2036,7 @@ wait_for_file = S3KeySensor(
     task_id="wait_for_upload",
     bucket_name="data-landing",
     bucket_key="incoming/{{ ds }}/*.csv",
+    wildcard_match=True,
     poke_interval=60,
     timeout=3600,
 )
@@ -2068,7 +2069,9 @@ Apply the complete file-arrival contract from `references/schedule-trigger-mappi
 
 **DABs equivalent:** `depends_on` (same job), `run_job_task` (cross-job), or `trigger.table_update`
 
-**Same job:** use `depends_on` on the task key.
+Check the logical run, offset, task state and failure policy. A job completion or table update alone cannot correlate business dates.
+
+**Same job:** use `depends_on` on the task key when both tasks belong to the same logical run.
 **Cross-job, table-driven:** use `trigger.table_update` to fire when a table is updated by the upstream job.
 **Cross-job, explicit:** use `run_job_task` in the upstream job to chain them.
 
@@ -2097,7 +2100,7 @@ resources:
 
 **DABs equivalent:** `trigger.table_update` or `notebook_task` with polling logic.
 
-If the SQL checks for table row existence or freshness, convert to a `trigger.table_update`. If the SQL checks an arbitrary condition, wrap it in a `notebook_task`.
+A table update does not prove row existence or freshness. Preserve the first-cell predicate, empty-result behavior and failure checks in a polling task. Use a trigger only when its event alone is sufficient.
 
 ---
 

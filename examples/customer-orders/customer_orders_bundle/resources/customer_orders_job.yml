@@ -115,12 +115,19 @@ resources:
               catalog: "{{job.parameters.catalog}}"
               schema: "{{job.parameters.schema}}"
 
+        - task_key: skip_full_validation
+          depends_on:
+            - task_key: choose_validation
+              outcome: "false"
+          notebook_task:
+            notebook_path: ../src/skip_full_validation.py
+            base_parameters:
+              run_full_validation: "{{job.parameters.run_full_validation}}"
+
         - task_key: publish_gold
           depends_on:
             - task_key: full_validation
-            - task_key: choose_validation
-              outcome: "false"
-          # Runs when no upstream failed, including when both upstreams skipped.
+            - task_key: skip_full_validation
           run_if: NONE_FAILED
           max_retries: 2
           min_retry_interval_millis: 300000
