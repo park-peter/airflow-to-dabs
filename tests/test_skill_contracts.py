@@ -48,6 +48,7 @@ REQUIRED_CONTRACTS = frozenset(
         "host-environment-references",
         "default-timezone-disclosure",
         "paused-cutover",
+        "run-now-parameters",
         "ready-to-deploy-summary",
         "target-platform-migration",
         "parse-time-dag-generation",
@@ -563,3 +564,17 @@ def test_run_policy_settings_have_a_documented_mapping():
                     "`pool` / `pool_slots` / `priority_weight` / `weight_rule`",
                     "`max_active_tasks` / `concurrency`"):
         assert "no " in rows[setting] and "equivalent" in rows[setting] or "no per-job" in rows[setting], setting
+
+def test_run_now_example_preserves_explicit_job_parameters():
+    section = _text("references/operator-mapping.md").split("### DatabricksRunNowOperator /", 1)[1].split("---", 1)[0]
+    source = ast.parse(_FENCED_PYTHON.findall(section)[0])
+    call = source.body[0].value
+    arguments = {item.arg: ast.literal_eval(item.value) for item in call.keywords}
+    task = yaml.safe_load(_FENCED_YAML.findall(section)[0])[0]
+    assert task["task_key"] == arguments["task_id"]
+    assert arguments["wait_for_termination"] is True
+    assert task["run_job_task"]["job_id"] == arguments["job_id"]
+    assert task["run_job_task"]["job_parameters"] == {
+        key: value.replace("{{ params.", "{{job.parameters.").replace(" }}", "}}")
+        for key, value in arguments["job_parameters"].items()
+    }

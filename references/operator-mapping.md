@@ -488,7 +488,9 @@ submit_run = DatabricksSubmitRunOperator(
 
 **DABs task type:** `run_job_task`
 
-Map `job_id` directly. Map `notebook_params`, `python_params`, or `jar_params` to `job_parameters`. The deferrable variant maps identically.
+**During a hybrid cutover**, let Airflow own the schedule. Deploy the parent job on demand and use the [Databricks provider](https://docs.databricks.com/aws/en/jobs/how-to/use-airflow-with-jobs) to call it with a business date resolved once by the caller. Keep credentials in an Airflow connection. Wait for completion and verify that a failed Jobs task fails the Airflow task before retiring the original DAG. When using an idempotency token, keep it stable across retries of the same submission and unique across intentional replays. The Jobs limit is 64 characters. Reusing a token can return the earlier failed run. Decide explicitly between repairing it and starting a new run.
+
+**When retiring the caller**, map the deployed job ID in the target workspace and explicitly pass the target's named string parameters. Use the bundle resource ID reference when both jobs are in the same bundle. Verify the connection and run identity before reusing an existing numeric ID. The native Run Job task waits for completion. Review `wait_for_termination=False`, `repair_run`, cancellation, XCom consumers and idempotency settings separately. A deferrable operator can still wait for completion.
 
 **Airflow:**
 
@@ -496,7 +498,8 @@ Map `job_id` directly. Map `notebook_params`, `python_params`, or `jar_params` t
 trigger_job = DatabricksRunNowOperator(
     task_id="trigger_downstream",
     job_id=12345,
-    notebook_params={"env": "prod", "date": "{{ ds }}"},
+    job_parameters={"business_date": "{{ params.business_date }}", "run_full_validation": "true"},
+    wait_for_termination=True,
 )
 ```
 
@@ -507,9 +510,11 @@ trigger_job = DatabricksRunNowOperator(
   run_job_task:
     job_id: 12345
     job_parameters:
-      env: "prod"
-      date: "{{job.parameters.run_date}}"
+      business_date: "{{job.parameters.business_date}}"
+      run_full_validation: "true"
 ```
+
+Declare `business_date` on the caller. Inspect the [installed provider](https://airflow.apache.org/docs/apache-airflow-providers-databricks/stable/_api/airflow/providers/databricks/operators/databricks/index.html) before inferring defaults. Version 7.26.0 can forward DAG parameters when `job_parameters` is missing or empty. Avoid mixing job-level parameters with legacy fields. Map legacy `notebook_params` only after checking the child accepts those names. Positional `python_params` and `jar_params` require an explicit mapping to the child's ordered arguments. Preserve the invocation for review until that contract is known.
 
 ---
 
