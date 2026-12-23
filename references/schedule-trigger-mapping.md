@@ -346,9 +346,7 @@ is ambiguous** — do not default silently.
 > `{{job.trigger.time}}` is defined for **cron/scheduled** runs. If the DAG's schedule became an
 > **event trigger** (`file_arrival`, `table_update`, `continuous`) — e.g. a cron+sensor collapsed to
 > file arrival — there is no scheduled logical date: `{{job.trigger.time}}` is not a reliable source.
-> Derive the partition from the event itself (e.g. parse the date from the arriving file path /
-> `{{job.trigger.file_arrival.location}}`), fall back to `{{job.start_time.iso_date}}` as an
-> approximation, or use backfill for exact historical windows — and flag the change.
+> [`{{job.trigger.file_arrival.location}}`](https://docs.databricks.com/aws/en/jobs/dynamic-value-references) identifies the monitored storage location. A single run can pick up files for several business dates. Derive the affected dates from actual file paths, records or a batch manifest using the source timezone. For a backfill, select the requested business date across ingestion runs and restrict the target write to that same date. Define what happens on empty input and test that a late file and a retry leave neighboring dates unchanged. If the partition rule is unknown, request it before generating a date-sensitive replacement.
 
 **Step 2 — always make it a real job parameter (backfill resilience).** Whichever default you choose,
 `{{ ds }}` must map to a named **job parameter** (e.g. `run_date`), never a hardcoded date or an

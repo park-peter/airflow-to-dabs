@@ -1,20 +1,22 @@
 # Databricks notebook source
+from datetime import date
+
 from pyspark.sql import functions as F
 
 dbutils.widgets.text("run_date", "")
 dbutils.widgets.text("catalog", "main")
 dbutils.widgets.text("schema", "commerce")
 
-run_date = dbutils.widgets.get("run_date")
+run_date = date.fromisoformat(dbutils.widgets.get("run_date"))
 catalog = dbutils.widgets.get("catalog")
 schema = dbutils.widgets.get("schema")
 
 bronze_table = f"{catalog}.{schema}.bronze_orders_raw"
 silver_table = f"{catalog}.{schema}.silver_orders"
 
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 orders = (
     spark.table(bronze_table)
-    .where(F.col("_ingest_run_date") == F.to_date(F.lit(run_date)))
     .select(
         F.col("order_id").cast("string").alias("order_id"),
         F.col("customer_id").cast("string").alias("customer_id"),
@@ -25,12 +27,16 @@ orders = (
         F.col("_source_file"),
         F.col("_ingest_timestamp"),
     )
-    .where(F.col("order_id").isNotNull())
+    .where((F.col("order_date") == F.lit(run_date)) & F.col("order_id").isNotNull())
     .dropDuplicates(["order_id"])
 )
 
+if orders.isEmpty():
+    raise ValueError(f"No orders for {run_date}")
+
 if spark.catalog.tableExists(silver_table):
-    spark.sql(f"DELETE FROM {silver_table} WHERE order_date = DATE '{run_date}'")
-    orders.write.mode("append").saveAsTable(silver_table)
+    orders.write.format("delta").mode("overwrite").option(
+        "replaceWhere", f"order_date = DATE '{run_date}'"
+    ).saveAsTable(silver_table)
 else:
-    orders.write.mode("overwrite").partitionBy("order_date").saveAsTable(silver_table)
+    orders.write.format("delta").partitionBy("order_date").saveAsTable(silver_table)

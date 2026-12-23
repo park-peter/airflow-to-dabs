@@ -58,6 +58,12 @@ customer_orders_bundle/
 
 ## Local QA
 
+For the local replay test, run the following from the repository root with Java 17 or 21. It checks the UTC partition selection and output totals in Spark and captures the Delta write predicates. Verify the actual Delta commits in a development workspace.
+
+```bash
+uv run --no-project --python 3.12 --with pytest --with pyspark==4.1.1 python -m pytest -q tests/test_orders_replay.py
+```
+
 From `customer_orders_bundle/`:
 
 `warehouse_id` is a required variable, so validation and deployment both take it:
