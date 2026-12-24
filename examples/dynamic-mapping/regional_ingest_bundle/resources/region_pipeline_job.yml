@@ -10,8 +10,7 @@ resources:
       # Sized for the parent for_each concurrency (3). Raise further to also cover
       # overlapping parent runs (K parents x N iterations).
       max_concurrent_runs: 6
-      # Bundle/API jobs do NOT inherit the UI's default-on queueing. Without this,
-      # concurrent for_each iterations beyond max_concurrent_runs are skipped, not queued.
+      # Overlapping parents can submit more iterations than the child can run concurrently.
       queue:
         enabled: true
 

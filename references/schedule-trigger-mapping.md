@@ -91,6 +91,13 @@ Compare a scoped list of live DAG IDs against the actual deployed revision and t
 | [ADF Workflow Orchestration Manager](https://learn.microsoft.com/en-us/previous-versions/azure/data-factory/concepts-workflow-orchestration-manager) and [Fabric Apache Airflow jobs](https://learn.microsoft.com/en-us/fabric/data-factory/apache-airflow-jobs-concepts) | Identify the host, imported or Git-backed DAGs, packages, runtime, secret backend and available network path. Distinguish Airflow Python from ADF pipeline JSON. |
 | [Astronomer Astro](https://www.astronomer.io/docs/astro/deploy-project-image) | Match the running image and DAG-only deploy to their revisions. Capture Runtime, Dockerfile, OS packages, Python requirements and plugins. |
 
+### Publication checklist for retries and overlapping runs
+
+- [Queueing](https://docs.databricks.com/aws/en/jobs/configure-job#queue) lets runs wait for capacity for up to 48 hours. Verify the resolved and deployed settings. It cannot detect duplicate business batches. A Jobs idempotency token identifies one submission. Two distinct tokens can still request the same date.
+- Scope scratch output to the job run ID. Publish against a stable key such as the business date and source revision. Check all normalized business fields before collapsing duplicates. Reject conflicting rows or apply a documented source ordering rule. Compare order keys and amounts even when totals agree.
+- For a closed, known set of batches, one option is to seed one pending Delta row per key before writers start. Use a [conditional UPDATE](https://docs.databricks.com/aws/en/sql/language-manual/delta-update) to publish the payload and owner together only while the row is pending. Read back after conflicts or lost acknowledgements. Accept an exact replay and block a conflicting one. Avoid assuming a primary key constraint enforces uniqueness. Treat corrections as a separate reviewed operation.
+- Test two writers on the same batch and a simultaneous backfill of a different batch. Inject a failure immediately after commit. Verify the winner stays unchanged on replay and inspect affected rows in table history. Separate Delta writes and external notifications require their own reconciliation and deduplication.
+
 ### Transfer and roll back scheduling
 
 1. Record the current owner, external callers, interval semantics, timezone, catchup, retries, notification routes and publication boundary. Test the installed provider against an isolated job with an explicit batch ID and a deliberate failure.

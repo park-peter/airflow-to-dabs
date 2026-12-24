@@ -2,6 +2,8 @@ resources:
   jobs:
     orders_analytics_job:
       name: orders-analytics
+      queue:
+        enabled: true
       description: >
         Migrated from Airflow DAG orders_analytics. Ingests raw orders, runs the
         dbt project as a separate per-model job (see resources/orders_analytics_dbt_job.py),

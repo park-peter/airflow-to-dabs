@@ -90,7 +90,7 @@ resources:
         source: airflow-migration
       max_concurrent_runs: 1
       queue:
-        enabled: true        # Required by this skill for file-arrival jobs.
+        enabled: true        # Queue overlapping batch submissions, including on-demand runs.
       timeout_seconds: 3600
 
       # Schedule (see Schedule section below)
@@ -446,8 +446,8 @@ gates how many of its runs proceed at once. When a job is triggered repeatedly �
 `for_each_task` with `concurrency > 1` whose body is a `run_job_task` — raise the target job's
 `max_concurrent_runs` to at least that concurrency (and account for **overlapping parent runs**),
 otherwise excess triggers serialize. Also set `queue: { enabled: true }` explicitly on the target
-job: a bundle/API-defined job does **not** inherit the UI's default-on queueing, so without it
-excess concurrent triggers are **skipped** rather than queued (queued runs wait up to 48 h).
+job and check the resolved target. When queueing is disabled, excess triggers can be skipped.
+Queued runs wait up to 48 hours.
 
 ```yaml
 resources:
@@ -456,7 +456,7 @@ resources:
       name: region_pipeline
       max_concurrent_runs: 8          # ≥ the driving for_each concurrency (+ overlapping parents)
       queue:
-        enabled: true                 # bundle jobs don't inherit UI default-on queueing
+        enabled: true                 # wait when the child reaches its concurrency limit
       # ... tasks ...
 ```
 

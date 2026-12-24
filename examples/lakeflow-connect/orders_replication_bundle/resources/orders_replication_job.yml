@@ -2,6 +2,8 @@ resources:
   jobs:
     orders_replication_job:
       name: orders-replication-lakeflow
+      queue:
+        enabled: true
       description: Migrated Lakeflow Job for the orders_replication Airflow DAG.
       tags:
         source: airflow-migration

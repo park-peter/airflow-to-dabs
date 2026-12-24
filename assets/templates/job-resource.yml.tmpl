@@ -11,8 +11,7 @@ resources:
         original_dag: <DAG_ID>
       max_concurrent_runs: 1
 
-      # Required for file-arrival jobs so runs wait at the concurrency limit.
-      # Delete this block only for a job with no file_arrival trigger.
+      # On-demand children also need to wait when concurrent backfills reach their run limit.
       queue:
         enabled: true
 

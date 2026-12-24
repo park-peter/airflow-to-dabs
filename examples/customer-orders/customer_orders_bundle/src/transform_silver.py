@@ -28,12 +28,34 @@ orders = (
         F.col("_ingest_timestamp"),
     )
     .where((F.col("order_date") == F.lit(run_date)) & F.col("order_id").isNotNull())
-    .dropDuplicates(["order_id"])
+    .groupBy("order_id")
+    .agg(
+        F.count_distinct(F.struct("customer_id", "order_timestamp", "status", "amount")).alias("versions"),
+        F.min(
+            F.struct(
+                "_ingest_timestamp", "_source_file", "customer_id",
+                "order_timestamp", "order_date", "status", "amount",
+            )
+        ).alias("first_delivery"),
+    )
 )
 
 if orders.isEmpty():
     raise ValueError(f"No orders for {run_date}")
 
+if not orders.where(F.col("versions") > 1).isEmpty():
+    raise ValueError(f"Conflicting order versions for {run_date}")
+
+orders = orders.select(
+    "order_id",
+    "first_delivery.customer_id",
+    "first_delivery.order_timestamp",
+    "first_delivery.order_date",
+    "first_delivery.status",
+    "first_delivery.amount",
+    "first_delivery._source_file",
+    "first_delivery._ingest_timestamp",
+)
 if spark.catalog.tableExists(silver_table):
     orders.write.format("delta").mode("overwrite").option(
         "replaceWhere", f"order_date = DATE '{run_date}'"

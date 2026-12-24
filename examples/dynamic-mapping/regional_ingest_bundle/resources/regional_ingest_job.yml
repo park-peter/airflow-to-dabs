@@ -2,6 +2,8 @@ resources:
   jobs:
     regional_ingest_job:
       name: regional-ingest-lakeflow
+      queue:
+        enabled: true
       description: Migrated Lakeflow Job for the regional_ingest Airflow 3 DAG (parent).
       tags:
         source: airflow-migration

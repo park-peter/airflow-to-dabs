@@ -16,6 +16,7 @@ SOURCE = (
 
 def test_late_order_replays_only_its_business_date(tmp_path, monkeypatch):
     pyspark = pytest.importorskip("pyspark.sql")
+    from pyspark.sql import functions as F
     from pyspark.sql.readwriter import DataFrameWriter
 
     monkeypatch.chdir(tmp_path)
@@ -29,6 +30,7 @@ def test_late_order_replays_only_its_business_date(tmp_path, monkeypatch):
         bronze = spark.createDataFrame(
             [
                 ("A", "2026-12-01", "2026-12-01", "12.50"),
+                ("A", "2026-12-01", "2026-12-02", "12.50"),
                 ("B", "2026-12-01", "2026-12-02", "7.50"),
                 ("C", "2026-12-02", "2026-12-02", "6.00"),
             ],
@@ -37,8 +39,8 @@ def test_late_order_replays_only_its_business_date(tmp_path, monkeypatch):
             "*",
             "'buyer' AS customer_id",
             "'paid' AS status",
-            "'file' AS _source_file",
-            "current_timestamp() AS _ingest_timestamp",
+            "concat('file-', _ingest_run_date) AS _source_file",
+            "cast(_ingest_run_date as timestamp) AS _ingest_timestamp",
         )
         tables = {"main.demo.bronze_orders_raw": bronze}
         settings = {"catalog": "main", "schema": "demo", "run_date": "2026-12-01"}
@@ -66,6 +68,16 @@ def test_late_order_replays_only_its_business_date(tmp_path, monkeypatch):
         assert summary.order_date == date(2026, 12, 1)
         assert summary.order_count == 2 and summary.gross_revenue == 20
         assert predicates == ["order_date = DATE '2026-12-01'"] * 2
+
+        silver = tables["main.demo.silver_orders"]
+        assert silver.where("order_id = 'A'").first()._source_file == "file-2026-12-01"
+
+        conflict = bronze.where("order_id = 'A'").withColumn("amount", F.lit("13.50"))
+        tables["main.demo.bronze_orders_raw"] = bronze.unionByName(conflict)
+        with pytest.raises(ValueError, match="Conflicting order versions"):
+            runpy.run_path(str(SOURCE / "transform_silver.py"), init_globals=bindings)
+        assert tables["main.demo.silver_orders"] is silver
+        assert len(predicates) == 2
 
         settings["run_date"] = "2026-12-02"
         runpy.run_path(str(SOURCE / "transform_silver.py"), init_globals=bindings)

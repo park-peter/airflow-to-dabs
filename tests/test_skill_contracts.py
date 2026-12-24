@@ -49,6 +49,7 @@ REQUIRED_CONTRACTS = frozenset(
         "default-timezone-disclosure",
         "paused-cutover",
         "managed-airflow-handoff",
+        "publication-replay",
         "run-now-parameters",
         "ready-to-deploy-summary",
         "target-platform-migration",
@@ -600,3 +601,11 @@ def test_release_targets_have_stable_state_paths():
         assert bundle["targets"]["prod"]["workspace"]["root_path"] == (
             "${var.deployment_root}/${bundle.name}/${bundle.target}"
         )
+
+
+def test_batch_examples_explicitly_queue_on_demand_and_scheduled_jobs():
+    paths = [ROOT / "assets/templates/job-resource.yml.tmpl", *sorted((ROOT / "examples").glob("*/*_bundle/resources/*.yml"))]
+    for path in paths:
+        jobs = yaml.safe_load(path.read_text())["resources"].get("jobs", {})
+        for name, job in jobs.items():
+            assert job.get("queue") == {"enabled": True}, (path, name)

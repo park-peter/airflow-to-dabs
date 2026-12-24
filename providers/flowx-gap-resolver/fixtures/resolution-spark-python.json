@@ -15,7 +15,7 @@
   },
   "model": {"name": "fixture-model", "runtime": "fixture"},
   "argument_disposition": [
-    {"name": "task_id", "disposition": "preserved_by_flowx", "rationale": "Flowx preserves task identity."},
+    {"name": "task_id", "disposition": "preserved_by_flowx", "rationale": "flowx preserves task identity."},
     {"name": "mode", "disposition": "consumed", "rationale": "The mode is passed as a script argument."}
   ],
   "prerequisites": [],

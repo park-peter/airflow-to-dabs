@@ -53,7 +53,7 @@ Set these values before deployment:
 
 ## Validation
 
-The example uses the UTC date of `order_timestamp` as its business date. It assumes repeated order IDs within one date describe the same order. The silver task rereads the requested business date across bronze ingestion runs. When a December 1 order arrives on December 2, replay December 1 explicitly after ingestion. The file trigger cannot infer which historical dates to replay. Check that December 2 is unchanged and that retrying December 1 produces the same counts and revenue.
+The example uses the UTC date of `order_timestamp` as its business date. For repeated order IDs on that date, the silver task compares the normalized customer, timestamp, status and amount. Identical deliveries keep the earliest ingestion timestamp and source file as a tie-breaker. Conflicting versions fail before replacing silver. If changes are legitimate corrections, define the source version and precedence policy before migration. The silver task rereads the requested business date across bronze ingestion runs. When a December 1 order arrives on December 2, replay December 1 explicitly after ingestion. The file trigger cannot infer which historical dates to replay. Check that December 2 is unchanged and that retrying December 1 produces the same counts and revenue.
 
 An empty date fails before either target is replaced. Each Delta table uses a separate [atomic selective overwrite](https://docs.databricks.com/aws/en/delta/selective-overwrite) for the requested date. A downstream failure can leave silver ahead of gold. Repair the failed step before treating that date as published.
 

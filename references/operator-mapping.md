@@ -1408,8 +1408,8 @@ tasks:
 
 - **Concurrency + queueing.** Set the parent `for_each_task.concurrency`, raise the child job's
   `max_concurrent_runs` to at least that value, and set `queue: { enabled: true }` on the child
-  job — bundle/API jobs do **not** inherit the UI's default-on queueing, so without it excess
-  iterations are skipped rather than queued. Size `max_concurrent_runs` for overlapping parent
+  job. Check the deployed queue setting to avoid skipped iterations at capacity.
+  Size `max_concurrent_runs` for overlapping parent
   runs too (K parent runs × N iterations).
 - **Run Job nesting ≤ 3 levels.** `for_each → run_job → child` uses one level; if the child itself
   calls Run Job, verify total depth stays within 3.
